@@ -1,0 +1,39 @@
+{
+ "earnings_ai": {
+  "HOLD_DAYS": 1,
+  "LONG_TH": 1,
+  "SHORT_TH": 1,
+  "MIN_CLOSED_FOR_UPDATE": 1,
+  "N_CHALLENGERS": 1,
+  "MIN_SHADOW": 1,
+  "MARGIN": 1.0,
+  "CHALLENGE_MIN_DAYS": 1,
+  "TIE_RETIRE_N": 1,
+  "INITIAL_CHALLENGERS": [
+   {
+    "id": "sample",
+    "name": "sample",
+    "hypothesis": "sample",
+    "rubric": "sample"
+   },
+   {
+    "id": "sample",
+    "name": "sample",
+    "hypothesis": "sample",
+    "rubric": "sample"
+   }
+  ],
+  "LONG_CONF_MIN": 1
+ },
+ "backfill": {
+  "MIN_PAIRED": 1,
+  "MARGIN": 1.0
+ },
+ "midcap": {
+  "M_MIN_RHO": 1.0
+ },
+ "reaction": {
+  "H1_MIN_RHO": 1.0,
+  "H2_MIN_GAP": 1.0
+ }
+}
