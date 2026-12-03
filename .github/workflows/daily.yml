@@ -5,7 +5,7 @@ name: Earnings AI daily
 
 on:
   schedule:
-    - cron: "30 12 * * 1-5"
+    - cron: "37 12 * * 1-5"
   workflow_dispatch:
 
 permissions:
