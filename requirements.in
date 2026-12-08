@@ -1,0 +1,10 @@
+pandas
+numpy
+requests
+yfinance
+anthropic
+beautifulsoup4
+lxml
+openpyxl
+matplotlib
+scipy
