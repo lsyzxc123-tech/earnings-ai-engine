@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import market_session as M  # noqa: E402
 
 DONE_STEP = "회차 완료"
+TIME_STEP = "회차 시각 확인"      # 완료 표시 뒤 장이 열렸는지 확인
 LATE_STEP = "회차 늦은 완료"      # 저장까지 됐지만 장이 열린 뒤 끝남
 NOT_READY_STEP = "회차 시작 늦음"    # 분석 시작이 장 시작에 너무 가까워 하지 않음 (완료 아님)
 FAIL_LIMIT = 2            # 실패한 실행은 AI 호출 비용이 났을 수 있다: 회차당 최대 2번 (예전 구조의 하루 최대 실행 수와 같게)
@@ -54,7 +55,10 @@ def classify(jobs, job, session):
             bad = any(s.get("conclusion") == "failure" for s in steps.values())
             if bad:
                 return "PARTIAL"
-            return "LATE" if (steps.get(LATE_STEP) or {}).get("conclusion") == "success" else "SUCCESS"
+            # SUCCESS 는 시각 확인이 성공했고 늦은 완료 표시가 건너뛰어졌을 때만. 시각 확인이 취소·누락되면 늦은 쪽(LATE)
+            on_time = ((steps.get(TIME_STEP) or {}).get("conclusion") == "success"
+                       and (steps.get(LATE_STEP) or {}).get("conclusion") == "skipped")
+            return "SUCCESS" if on_time else "LATE"
         if (steps.get(NOT_READY_STEP) or {}).get("conclusion") == "success":
             return "NOT_READY"
         if j.get("conclusion") == "skipped":

@@ -142,12 +142,13 @@ def job(session, status="completed", conclusion="success", steps=()):
 
 
 GATE = {"name": "gate", "status": "completed", "conclusion": "success", "steps": []}
+ON_TIME = [(G.DONE_STEP, "success"), (G.TIME_STEP, "success"), (G.LATE_STEP, "skipped")]   # 정상 완료 표시 묶음
 S = "2026-12-10"
 NOW = t(f"{S}T{SCHED}:14Z")
 
 
 def test_classify_states():
-    done = job(S, steps=[("실적 발표 분석", "success"), (G.DONE_STEP, "success"), (G.LATE_STEP, "skipped")])
+    done = job(S, steps=[("실적 발표 분석", "success")] + ON_TIME)
     assert G.classify([GATE, done], JOB, S) == "SUCCESS"
     late = job(S, steps=[(G.DONE_STEP, "success"), (G.LATE_STEP, "success")])
     assert G.classify([GATE, late], JOB, S) == "LATE"
@@ -164,7 +165,7 @@ def test_classify_states():
     assert G.classify([GATE, job(S, conclusion="cancelled")], JOB, S) == "FAILED"
     assert G.classify([GATE, job(S, conclusion="timed_out")], JOB, S) == "FAILED"
     assert G.classify([GATE, job(S, steps=[("실적 발표 분석", "success")])], JOB, S) == "FAILED"  # 완료 표시 없음
-    assert G.classify([GATE, job("2026-12-09", steps=[(G.DONE_STEP, "success")])], JOB, S) == "SKIPPED"  # 다른 회차
+    assert G.classify([GATE, job("2026-12-09", steps=ON_TIME)], JOB, S) == "SKIPPED"  # 다른 회차
 
 
 # ───────── 실행 문 판정 ─────────
@@ -315,7 +316,7 @@ def test_collect_oldest_first_and_stops_at_done(monkeypatch):
     runs = [run(3, "2026-12-10T12:50:00Z"), run(1, "2026-12-10T12:37:14Z"),
             run(2, "2026-12-10T12:40:00Z", event="schedule"), run(9, "2026-12-10T13:00:00Z"),
             run(4, "2026-12-10T12:55:00Z", "queued")]
-    jobs = {1: [GATE, job(S, conclusion="failure")], 2: [GATE, job(S, steps=[(G.DONE_STEP, "success")])]}
+    jobs = {1: [GATE, job(S, conclusion="failure")], 2: [GATE, job(S, steps=ON_TIME)]}
     _gh, calls = fake_runs(runs, jobs)
     monkeypatch.setattr(G, "_gh", _gh)
     assert G.collect("o/r", WF, JOB, S, START, self_id=9) == ["FAILED", "SUCCESS"]
@@ -334,7 +335,7 @@ def test_late_runs_of_previous_session_are_not_counted(monkeypatch):
     runs = [run(1, "2026-12-10T02:29:47Z", event="schedule"), run(2, "2026-12-09T23:43:42Z", event="schedule"),
             run(3, "2026-12-10T03:39:05Z")]
     jobs = {1: [GATE, job(None, conclusion="skipped")], 2: [GATE, job(None, conclusion="skipped")],
-            3: [GATE, job("2026-12-09", steps=[(G.DONE_STEP, "success")])]}
+            3: [GATE, job("2026-12-09", steps=ON_TIME)]}
     _gh, _ = fake_runs(runs, jobs)
     monkeypatch.setattr(G, "_gh", _gh)
     assert G.collect("o/r", WF, JOB, S, START, self_id="") == []
@@ -342,7 +343,7 @@ def test_late_runs_of_previous_session_are_not_counted(monkeypatch):
 
 
 def test_run_created_before_window_but_done_inside_counts(monkeypatch):
-    _gh, _ = fake_runs([run(1, "2026-12-10T10:59:00Z")], {1: [GATE, job(S, steps=[(G.DONE_STEP, "success")])]})
+    _gh, _ = fake_runs([run(1, "2026-12-10T10:59:00Z")], {1: [GATE, job(S, steps=ON_TIME)]})
     monkeypatch.setattr(G, "_gh", _gh)
     assert G.collect("o/r", WF, JOB, S, START, self_id="") == ["SUCCESS"]
 
@@ -464,7 +465,7 @@ WD = "2026-12-10T14:20:00Z"   # watchdog 예약 시각 (창은 이미 닫힘 →
 
 def test_watchdog_success_does_nothing(tmp_path):
     rc, out, posts = _watchdog(tmp_path, WD, [run(1, "2026-12-10T12:37:14Z")],
-                               {1: [GATE, job(S, steps=[(G.DONE_STEP, "success")])]})
+                               {1: [GATE, job(S, steps=ON_TIME)]})
     assert rc == 0 and "state=SUCCESS" in out and "session=2026-12-10" in out and "정상" in out and posts == 0
 
 
@@ -500,3 +501,46 @@ def test_watchdog_before_window_checks_previous_session(tmp_path):
 def test_watchdog_unknown_when_history_lookup_fails(tmp_path):
     rc, out, posts = _watchdog(tmp_path, WD, [], {}, fail=True)
     assert "state=UNKNOWN" in out and posts == 0
+
+
+# ───────── 독립 검토 보강 (12-10) ─────────
+def test_done_then_time_check_cancelled_or_missing_is_not_success():
+    # 완료 표시 뒤 시각 확인이 취소·누락·실패하면 SUCCESS 로 보지 않는다 (늦은 쪽·부분 실패로 닫힘)
+    cancelled = job(S, conclusion="cancelled", steps=[(G.DONE_STEP, "success"), (G.TIME_STEP, "cancelled"),
+                                                      (G.LATE_STEP, "cancelled")])
+    assert G.classify([GATE, cancelled], JOB, S) == "LATE"
+    missing = job(S, conclusion="cancelled", steps=[(G.DONE_STEP, "success")])
+    assert G.classify([GATE, missing], JOB, S) == "LATE"
+    failed = job(S, conclusion="failure", steps=[(G.DONE_STEP, "success"), (G.TIME_STEP, "failure"),
+                                                 (G.LATE_STEP, "skipped")])
+    assert G.classify([GATE, failed], JOB, S) == "PARTIAL"
+    no_late_skip = job(S, steps=[(G.DONE_STEP, "success"), (G.TIME_STEP, "success")])
+    assert G.classify([GATE, no_late_skip], JOB, S) == "LATE"
+    # 어느 쪽이든 회차는 처리된 것으로 보아 같은 회차를 다시 돌리지 않음 (중복 채점·비용 방지)
+    for st in ("LATE", "PARTIAL"):
+        assert go("schedule", "", [st]) == (False, S)
+
+
+def test_workflow_step_names_match_gate_constants():
+    s = wf_text()
+    assert f"- name: {G.TIME_STEP}" in s
+    order = [s.index(f"- name: {n}") for n in (G.DONE_STEP, G.TIME_STEP, G.LATE_STEP, G.NOT_READY_STEP)]
+    assert order == sorted(order)
+
+
+def test_watchdog_rerun_goes_through_autorun_check(tmp_path):
+    # watchdog 이 다시 거는 실행은 via=external 로 걸려 게이트가 AUTORUN 을 확인한다 (수동 실행으로 우회 X)
+    rc, out, posts = _watchdog(tmp_path, "2026-12-10T13:00:00Z", [run(1, "2026-12-10T12:37:14Z")],
+                               {1: [GATE, job(None, conclusion="skipped")]})
+    assert posts == 1
+    assert "inputs[via]=external" in (tmp_path / "posts").read_text()
+    assert go("workflow_dispatch", "external", [], autorun="false") == (False, "")
+
+
+def test_concurrency_and_save_boundary_unchanged():
+    s = wf_text()
+    assert "concurrency:\n  group: earnings-ai-repo\n  cancel-in-progress: false" in s   # midcap 과 같은 묶음, 대기 실행 직렬
+    assert "concurrency:\n  group: earnings-ai-repo\n  cancel-in-progress: false" in wf_text("midcap.yml")
+    save = s[s.index("- name: 결과·실행 기록 저장"):s.index(f"- name: {G.DONE_STEP}")]
+    assert "if: always()" in save and "ONLY_LOGS: ${{ false }}" in save
+    assert 'bash .engine/tools/save.sh "daily run" data reports' in save
