@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: earnings-ai-backfill
+  group: earnings-ai-repo   # 같은 비공개 저장소 data/ 에 쓰는 작업은 한 줄로 (save.sh 의 -X theirs 가 앞선 저장을 덮지 않게)
   cancel-in-progress: false
 
 defaults:
