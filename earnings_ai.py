@@ -42,6 +42,15 @@ P_JOURNAL, P_STATE, P_LOG = f"{BASE}/journal.csv", f"{BASE}/state.json", f"{BASE
 ET, KST = ZoneInfo("America/New_York"), ZoneInfo("Asia/Seoul")
 now_et = dt.datetime.now(ET)
 
+# 회차 시각 확인 (실행 제어만, 분석·평가와 무관): 게이트가 정한 회차가 있고 분석 시작이 장 시작에 너무 가까우면
+# 아무 파일도 쓰기 전에 멈춘다. 회차 값이 없으면(손으로 돌린 진단 등) 예전과 같다.
+import market_session
+_target = os.getenv("TARGET_SESSION", "")
+if _target and market_session.too_late(_target, dt.datetime.now(ET)):
+    print(f"회차 {_target} 분석 시작이 장 시작에 너무 가까움 — 건너뜀 (지난 회차 소급 금지)")
+    market_session.mark("not_ready")
+    raise SystemExit(0)
+
 DEFAULT_RUBRIC = corecfg.prompt("earnings_ai.DEFAULT_RUBRIC")
 
 def load_state():
