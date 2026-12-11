@@ -16,7 +16,8 @@ SEC_USER_AGENT = os.environ.get("SEC_USER_AGENT", "")
 MODEL = "claude-haiku-5-5"; PRICE_IN, PRICE_OUT = 0.10, 0.50
 GEN_MODEL = "claude-sonnet-5-5"; GEN_PRICE_IN, GEN_PRICE_OUT = 2.0, 10.0
 START, END = dt.date(2026, 7, 15), dt.date(2026, 9, 18)   # 학습 기준일(2026-06) 이후 + 20거래일 완료분
-BUDGET_USD = float(os.environ.get("BACKFILL_BUDGET", "4.0"))  # 이번 실행 API 예산 상한
+import runbudget  # noqa: E402
+BUDGET_USD = runbudget.usd("BACKFILL_BUDGET", "4.0")  # 이번 실행 API 예산 상한
 HORIZONS = [5, 10, 20]                                  # 공식 판정은 20거래일
 import corecfg
 _K = corecfg.params('backfill')

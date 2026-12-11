@@ -15,7 +15,8 @@ from zoneinfo import ZoneInfo
 SEC_USER_AGENT = os.environ.get("SEC_USER_AGENT", "")
 MODEL = "claude-haiku-5-5"; PRICE_IN, PRICE_OUT = 0.10, 0.50
 START, END = dt.date(2026, 7, 15), dt.date(2026, 9, 18)
-BUDGET_USD = float(os.environ.get("MIDCAP_BUDGET", "1.0"))
+import runbudget  # noqa: E402
+BUDGET_USD = runbudget.usd("MIDCAP_BUDGET", "1.0")
 BENCH = "MDY"                                   # S&P 400 ETF
 HORIZONS = [5, 10, 20]
 import corecfg
