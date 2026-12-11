@@ -72,3 +72,17 @@ def test_retired_workflows_stay_removed():
     wf = os.path.join(ROOT, ".github", "workflows")
     back = RETIRED_WORKFLOWS & set(os.listdir(wf))
     assert not back, f"지운 워크플로가 다시 생김: {sorted(back)} — 되살리려면 이 목록에서 빼는 PR 과 승인 먼저"
+def test_workflows_that_save_to_the_core_repo_share_one_queue():
+    """비공개 저장소에 결과를 저장(save.sh)하는 워크플로는 concurrency group 이 하나여야 한다.
+    save.sh 는 `git pull --rebase -X theirs` 라, 따로 도는 두 실행이 같은 파일(data/state.json 등)을 고치면
+    뒤에 저장한 쪽이 앞선 저장의 겹치는 줄을 말없이 덮는다 (2026-12-11 합성 재현: 누적 비용·변경 기록 한 줄씩 사라짐)."""
+    wf = os.path.join(ROOT, ".github", "workflows")
+    groups = {}
+    for f in sorted(os.listdir(wf)):
+        s = open(os.path.join(wf, f), encoding="utf-8").read()
+        if "tools/save.sh" not in s:
+            continue
+        m = re.search(r"^concurrency:\n  group: ([\w.-]+)", s, re.M)
+        assert m, f"{f}: concurrency group 없음"
+        groups[f] = m.group(1)
+    assert len(set(groups.values())) == 1, groups
