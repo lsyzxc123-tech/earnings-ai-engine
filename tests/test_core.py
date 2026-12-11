@@ -62,3 +62,13 @@ def test_workflows_follow_the_rules():
         else:
             assert "shell: bash .engine/tools/quiet.sh {0}" in s, f
             assert "secrets.CORE_REPO_TOKEN" in s, f
+
+
+RETIRED_WORKFLOWS = {"reaction.yml"}   # 쓰지 않아 지운 워크플로 (12-11, PR #13). 다른 PR 이 고치다 되살리지 않게
+
+
+def test_retired_workflows_stay_removed():
+    """지운 워크플로가 브랜치 병합·충돌 해결로 다시 생기면 실패한다 (#13 삭제 vs #15 수정 충돌, GPT 12-11 재검토 6번)."""
+    wf = os.path.join(ROOT, ".github", "workflows")
+    back = RETIRED_WORKFLOWS & set(os.listdir(wf))
+    assert not back, f"지운 워크플로가 다시 생김: {sorted(back)} — 되살리려면 이 목록에서 빼는 PR 과 승인 먼저"
