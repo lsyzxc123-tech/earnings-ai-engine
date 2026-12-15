@@ -74,12 +74,26 @@ def cross_check(claim_text, source_text, rel_tol=0.005):
 
 
 def check_growth_claims(claim_text, cur, prior, abs_tol=0.6):
-    """설명문의 증감률(%)이 현재·이전 금액에서 계산한 값과 abs_tol(%p) 안에서 맞는지 본다.
-    설명문에 퍼센트가 없으면 None. 있으면 하나라도 맞으면 True."""
-    pcts = [(-1 if m.group("sign") in ("-", "−", "–") else 1) * float(m.group("num")) for m in _PCT.finditer(claim_text or "")]
-    if not pcts:
+    """설명문 속 퍼센트를 하나씩 따로 판정한다 (한 문장에 맞는 것과 틀린 것이 섞여도 틀린 것이 드러난다).
+    돌려주는 값: 퍼센트가 없으면 None, 있으면
+      {"ok": [...], "mismatch": [...], "unverified": [...]}   (각 항목은 원문 조각)
+      ok          계산값과 abs_tol(%p) 안에서 일치 (부호 없는 퍼센트는 크기만 비교)
+      mismatch    계산값과 다름 (부호를 적었는데 방향이 반대인 경우 포함)
+      unverified  기준값 0·부호 반전 등으로 계산 자체가 불가
+    """
+    claims = [(m.group(0).strip(), m.group("sign"), float(m.group("num"))) for m in _PCT.finditer(claim_text or "")]
+    if not claims:
         return None
     g = growth_pct(cur, prior)
-    if g is None:
-        return False
-    return any(abs(p - g) <= abs_tol or abs(abs(p) - abs(g)) <= abs_tol and p * g >= 0 for p in pcts)
+    res = {"ok": [], "mismatch": [], "unverified": []}
+    for raw, sign, v in claims:
+        if g is None:
+            res["unverified"].append(raw)
+            continue
+        if sign:
+            p = -v if sign in ("-", "−", "–") else v
+            good = abs(p - g) <= abs_tol
+        else:
+            good = abs(v - abs(g)) <= abs_tol
+        res["ok" if good else "mismatch"].append(raw)
+    return res

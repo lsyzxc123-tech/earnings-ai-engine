@@ -57,9 +57,19 @@ def test_cross_check_rounding_tolerance():
     assert n.cross_check("매출 $2.6 billion", "Revenue $2,401 million")["unsupported"]
 
 
-def test_growth_claim_check():
-    assert n.check_growth_claims("매출 10% 증가", 110, 100) is True
-    assert n.check_growth_claims("매출 25% 증가", 110, 100) is False
+def test_growth_claim_per_claim_verdicts():
+    r = n.check_growth_claims("매출 10% 증가", 110, 100)
+    assert r == {"ok": ["10%"], "mismatch": [], "unverified": []}
+    assert n.check_growth_claims("매출 25% 증가", 110, 100)["mismatch"] == ["25%"]
     assert n.check_growth_claims("적자 축소", -50, -100) is None
-    assert n.check_growth_claims("흑자 전환 150%", 50, -100) is False   # 부호 반전은 계산 불가
-    assert n.check_growth_claims("매출 -10% 감소", 90, 100) is True
+    assert n.check_growth_claims("흑자 전환 150%", 50, -100)["unverified"] == ["150%"]   # 부호 반전은 계산 불가
+    assert n.check_growth_claims("매출 -10% 감소", 90, 100)["ok"] == ["-10%"]
+
+
+def test_growth_claim_mixed_sentence_not_hidden():
+    r = n.check_growth_claims("매출 10% 늘고 영업이익은 40% 늘었다", 110, 100)
+    assert r["ok"] == ["10%"] and r["mismatch"] == ["40%"]
+
+
+def test_growth_claim_wrong_direction_signed():
+    assert n.check_growth_claims("매출 +10% 증가", 90, 100)["mismatch"] == ["+10%"]
