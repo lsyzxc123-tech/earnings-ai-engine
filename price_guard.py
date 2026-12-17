@@ -12,6 +12,7 @@ MAX_STALE_FRAC 는 자료 품질 안전 한도다. 매매·채점·승격 기준
 """
 
 MAX_STALE_FRAC = 0.5   # 이 비율을 넘으면 실패 (자료 품질 안전 한도, 전략 수치 아님)
+MIN_LIVE = 5           # 평가 중 건수가 이보다 적으면 비율로 실패시키지 않음 (1건 자료 없음으로 매일 실패하는 것 방지)
 PRICE_COLS = ("Open", "Close")
 
 
@@ -62,7 +63,7 @@ def check(j, px, hold_days, bench="SPY"):
                 or _reaches_cut(ref, r["entry_date"], hold_days, cut.get(bench))):
             stale += 1
     if stale:
-        print(f"   ⚠️ 가격 결측: 평가 중 {live}건 가운데 {stale}건은 마지막 봉 가격이 없어 직전 가격으로 계산")
-    if live and stale / live > MAX_STALE_FRAC:
+        print(f"   ⚠️ 가격 결측: 평가 중 {live}건 가운데 {stale}건은 가격 자료가 없거나 마지막 봉이 비어 있음(빈 봉은 직전 가격으로 계산)")
+    if live >= MIN_LIVE and stale / live > MAX_STALE_FRAC:
         raise SystemExit(f"가격 결측이 너무 많음: 평가 중 {live}건 가운데 {stale}건 — 평가 파일을 저장하지 않고 실패로 끝냄")
     return trimmed

@@ -148,3 +148,10 @@ def test_guard_runs_before_evaluation_file_is_written():
 
 def test_threshold_is_a_safety_limit_not_strategy_value():
     assert 0 < price_guard.MAX_STALE_FRAC < 1
+
+
+def test_few_live_with_missing_data_does_not_fail_every_day():
+    # 평가 중 건수가 적을 때 1건 자료 없음으로 매일 실패하지 않음 (예전처럼 '데이터없음' 저장)
+    j = journal(1)
+    ev = load_evaluate(fake_download(tickers(j), missing=["H0"]), PREMARKET)(j)
+    assert (ev["status"] == "데이터없음").sum() == 1
