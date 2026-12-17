@@ -287,6 +287,7 @@ STATE["total_cost"] = round(STATE["total_cost"] + run_cost, 4); save_state()
 print(f"\n💰 이번 실행 비용 ${run_cost:.3f} (실패한 호출 포함) | 누적 ${STATE['total_cost']:.2f} | 일지 총 {len(journal)}건")
 
 import yfinance as yf
+import price_guard
 def evaluate(j):
     if j.empty:
         return pd.DataFrame()
@@ -298,6 +299,7 @@ def evaluate(j):
     spy = px["SPY"]
     if (now_et.hour, now_et.minute) < (16, 30):            # 장중이면 오늘 미완성 봉 제외
         px = {t: d[d.index.date < now_et.date()] for t, d in px.items()}; spy = px["SPY"]
+    px = price_guard.check(j, px, HOLD_DAYS); spy = px["SPY"]   # 마지막 봉 가격이 빈 종목은 그 봉을 버림, 대부분 비면 실패
     res = []
     for _, r in j.iterrows():
         d = px.get(r["ticker"])
