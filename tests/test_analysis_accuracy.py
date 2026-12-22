@@ -130,7 +130,7 @@ def threaded_rows(file):
     ns = {"np": np, "json": json, "dt": dt, "KST": ZoneInfo("Asia/Seoul"), "CLIENT": FakeClient(n),
           "SPENT": [0.0], "_cost_lock": threading.Lock(), "OUT_FMT": "", "MODEL": "m", "PRICE_IN": 1.0, "PRICE_OUT": 0.0,
           "BUDGET_USD": 1e9, "fetch_release": lambda f: ("text", "doc"), "new_rows": [], "lock_rows": threading.Lock(),
-          "skipped": [0], "RUBRICS": {"r1": "R"}, "done_pairs": set(), "RUBRIC": "R", "RID": "r1"}
+          "skipped": [0], "_tl": threading.local(), "RUBRICS": {"r1": "R"}, "done_pairs": set(), "RUBRIC": "R", "RID": "r1"}
     funcs(file, ["parse_json", "call_claude", "score", "entry_date_for", "work"], ns)
     filings = [{"accession": f"A{i}", "ticker": f"T{i}", "accepted": pd.Timestamp("2026-10-01 08:00")} for i in range(n)]
     ts = [threading.Thread(target=ns["work"], args=(f,)) for f in filings]
@@ -141,7 +141,6 @@ def threaded_rows(file):
     return ns["new_rows"], ns["SPENT"][0]
 
 
-@pytest.mark.xfail(strict=True, reason="결함(실제 자료에서 확인): 병렬 채점의 행별 cost_usd 가 다른 스레드의 비용까지 더해 부풀려짐 (공유 누적값 차이로 계산)")
 @pytest.mark.parametrize("file", ["backfill.py", "midcap.py"])
 def test_row_costs_add_up_to_what_was_spent(file):
     rows, spent = threaded_rows(file)
