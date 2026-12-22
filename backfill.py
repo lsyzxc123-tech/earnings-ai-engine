@@ -136,6 +136,7 @@ def fetch_release(f):
 import anthropic
 CLIENT = anthropic.Anthropic(api_key=API_KEY, max_retries=5)
 SPENT, _cost_lock = [0.0], threading.Lock()
+_tl = threading.local()  # 스레드별 이번 채점 비용 (행별 cost_usd 가 다른 스레드 호출을 더하지 않게)
 OUT_FMT = corecfg.prompt("backfill.OUT_FMT")
 def parse_json(s):
     s = s.replace("```json", "").replace("```", "")
@@ -143,7 +144,9 @@ def parse_json(s):
 def call_claude(system, user, max_tokens, model, pin, pout):
     resp = CLIENT.messages.create(model=model, max_tokens=max_tokens, system=system, messages=[{"role": "user", "content": user}])
     with _cost_lock:
-        SPENT[0] += (resp.usage.input_tokens * pin + resp.usage.output_tokens * pout) / 1e6
+        c = (resp.usage.input_tokens * pin + resp.usage.output_tokens * pout) / 1e6
+        SPENT[0] += c
+    _tl.cost = getattr(_tl, "cost", 0.0) + c
     return resp, "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
 def score(ticker, text, rubric):
     user = f"종목: {ticker}\n\n[실적 발표문]\n{text}"
@@ -187,7 +190,7 @@ def work(f):
     for rid, rub in RUBRICS.items():
         if (f["accession"], rid) in done_pairs or SPENT[0] >= BUDGET_USD:
             continue
-        s0 = SPENT[0]
+        _tl.cost = 0.0
         try:
             o = score(f["ticker"], text, rub)
         except Exception:
@@ -196,7 +199,7 @@ def work(f):
             new_rows.append({"accession": f["accession"], "ticker": f["ticker"], "accepted_et": f["accepted"].strftime("%Y-%m-%d %H:%M"),
                              "entry_date": str(entry_date_for(f["accepted"])), "rid": rid, "score": o["score"], "confidence": o["confidence"],
                              "guidance": o.get("guidance", ""), "growth": o.get("growth", ""), "rationale": o.get("rationale", ""),
-                             "doc": doc, "cost_usd": round(SPENT[0] - s0, 4), "scored_kst": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M")})
+                             "doc": doc, "cost_usd": round(_tl.cost, 4), "scored_kst": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M")})
     return "ok"
 
 def flush():
