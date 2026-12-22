@@ -25,7 +25,8 @@ import corecfg
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 MODEL, PRICE_IN, PRICE_OUT = "claude-sonnet-5-5", 2.0, 10.0
 N = int(os.environ.get("COMPARE_N", "30"))
-BUDGET = float(os.environ.get("COMPARE_BUDGET", "0.90"))
+import runbudget  # noqa: E402
+BUDGET = runbudget.usd("COMPARE_BUDGET", "0.90")
 MIN_ENTRY = os.environ.get("COMPARE_MIN_ENTRY", "2026-08-01")
 BASE = os.environ.get("EAI_DATA_DIR", "data")
 P_OUT = f"{BASE}/model_compare.csv"
